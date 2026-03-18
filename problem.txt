@@ -1,0 +1,168 @@
+## 🏁 1. Objective
+
+You are required to use **Python + Faker** to generate synthetic data for an **E-commerce OLTP system**, and then load the data into your chosen SQL database:
+
+- **PostgreSQL**
+- **MySQL**
+- **SQL Server**
+
+Your dataset must follow the schema and business logic described below.
+
+Each table’s data must be **relationally consistent** — all foreign keys must be valid and logically connected.
+
+## 2. Project Workflow
+
+1. Define the **schema**.
+2. **Generate data** for each table using Python `Faker`.
+3. **Convert data types** as needed to match the schema.
+4. **Insert the generated data** into your database.
+
+## 3. Database Schema
+
+Below is the relational schema for your E-commerce dataset.
+
+---
+
+### 🏷️ 3.1 brand
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `brand_id` | SERIAL PRIMARY KEY | Unique ID for each brand | 1 | — |
+| `brand_name` | VARCHAR(100) | Brand name | “Samsung”, “Adidas” | `faker.company()` |
+| `country` | VARCHAR(50) | Brand’s country of origin | “Vietnam”, “USA” | `faker.country()` |
+| `created_at` | TIMESTAMP | When the brand was created | 2024-05-10 | `faker.date_time_this_decade()` |
+
+**Logic:**
+
+Each product is linked to exactly one brand.
+
+---
+
+### 🧩 3.2 category
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `category_id` | SERIAL PRIMARY KEY | Unique category ID | 10 | — |
+| `category_name` | VARCHAR(100) | Category name | “Electronics”, “Fashion” | static list |
+| `parent_category_id` | INT (nullable) | Link to parent category | NULL or 5 | `random.choice()` |
+| `level` | SMALLINT | Category depth (1=main, 2=sub) | 2 | manual logic |
+| `created_at` | TIMESTAMP | Record creation time | 2023-08-01 | `faker.date_time_this_year()` |
+
+**Logic:**
+
+Supports category hierarchy (e.g., “Electronics” → “Mobile Phones”).
+
+---
+
+### 🧑‍💼 3.3 seller
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `seller_id` | SERIAL PRIMARY KEY | Unique seller ID | 1001 | — |
+| `seller_name` | VARCHAR(150) | Seller or shop name | “TechWorld VN” | `faker.company()` |
+| `join_date` | DATE | Date seller joined | 2022-09-15 | `faker.date_between()` |
+| `seller_type` | VARCHAR(50) | “Official”, “Marketplace” | “Official” | static choice |
+| `rating` | DECIMAL(2,1) | Average rating (0–5) | 4.7 | `round(random.uniform(3,5),1)` |
+| `country` | VARCHAR(50) | Seller’s country | “Vietnam” | fixed: “Vietnam” |
+
+**Logic:**
+
+Each seller can sell multiple products.
+
+---
+
+### 📦 3.4 product
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `product_id` | SERIAL PRIMARY KEY | Product ID | 20001 | — |
+| `product_name` | VARCHAR(200) | Product name | “iPhone 15 Pro 256GB” | `faker.catch_phrase()` |
+| `category_id` | INT REFERENCES categories(category_id) | Product category | 10 | random FK |
+| `brand_id` | INT REFERENCES brands(brand_id) | Product brand | 3 | random FK |
+| `seller_id` | INT REFERENCES sellers(seller_id) | Linked seller | 501 | random FK |
+| `price` | DECIMAL(12,2) | Original price | 25000000 | `random.uniform(100000,50000000)` |
+| `discount_price` | DECIMAL(12,2) | Discounted price | 22000000 | `price * random.uniform(0.7,1.0)` |
+| `stock_qty` | INT | Quantity in stock | 120 | `random.randint(0,500)` |
+| `rating` | FLOAT | Average rating | 4.6 | `round(random.uniform(3,5),1)` |
+| `created_at` | TIMESTAMP | When product was added | 2024-06-20 | date in 3 year |
+| `is_active` | BOOLEAN | Product availability | TRUE | random True/False |
+
+**Logic:**
+
+Each product belongs to one category, brand, and seller.
+
+`stock_qty` decreases when orders are created.
+
+---
+
+### 🧾 3.5 order
+
+| Column | Type | Description | Example |
+| --- | --- | --- | --- |
+| `order_id` | SERIAL PRIMARY KEY | Unique order ID | 9001 |
+| `order_date` | TIMESTAMP | When order was placed | 2024-09-01 10:45 |
+| `seller_id` | INT REFERENCES sellers(seller_id) | Seller fulfilling order | 501 |
+| `status` | VARCHAR(20) | “PLACED”, “PAID”,,'SHIPPED','DELIVERED’, “CANCELLED”, “RETURNED” | “PLACED” |
+| `total_amount` | DECIMAL(12,2) | Total order value | 1_250_000 |
+| `created_at` | TIMESTAMP | Record creation | 2024-09-01 |
+
+**Logic:**
+
+Each order is linked to a seller and contains multiple items.
+
+---
+
+### 📋 3.6 order_item
+
+| Column | Type | Description | Example |
+| --- | --- | --- | --- |
+| `order_item_id` | SERIAL PRIMARY KEY | Unique line ID | 1 |
+| `order_id` | INT REFERENCES orders(order_id) | Parent order | 9001 |
+| `product_id` | INT REFERENCES products(product_id) | Product sold | 2001 |
+| `quantity` | INT | Units sold | 2 |
+| `unit_price` | DECIMAL(12,2) | Price at time of order | 500000 |
+| `subtotal` | DECIMAL(12,2) | `quantity * unit_price` | 1000000 |
+
+**Logic:**
+
+Used to compute GMV and sales performance.
+
+### 🎁 3.7 promotion
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `promotion_id` | SERIAL PRIMARY KEY | Promotion ID | 101 | — |
+| `promotion_name` | VARCHAR(100) | Campaign name | “9.9 Mega Sale” | static/random words. input |
+| `promotion_type` | VARCHAR(50) | Type of promotion | 'product', 'category', 'seller', 'flash_sale', … | static choice |
+| `discount_type`  | VARCHAR(20) | Type of discount | 'percentage', 'fixed_amount’ | static choice |
+| `discount_value` | NUMERIC(10,2) | discount value | 10.00 (=> 10%) or 50000 (=> 50k VND) |  |
+| `start_date` | DATE | Campaign start date | 2024-09-09 | `faker.date_between()` |
+| `end_date` | DATE | Campaign end date | 2024-09-12 | = start_date + (30-50) days |
+
+**Logic:**
+
+Defines promotional campaigns applied to products.
+
+---
+
+### 🪙 3.8 promotion_product
+
+| Column | Type | Description | Example | Faker Hint |
+| --- | --- | --- | --- | --- |
+| `promo_product_id` | SERIAL PRIMARY KEY | Unique ID | 3001 | — |
+| `promotion_id` | INT REFERENCES promotions(promo_id) | Linked promo | 101 | random FK |
+| `product_id` | INT REFERENCES products(product_id) | Linked product | 2001 | random FK |
+| `created_at` | TIMESTAMP | Date link created | 2024-09-09 | `faker.date_time_this_year()` |
+
+## 📊 4. Expected Data Volume
+
+| Table | Rows | Notes | Hint |
+| --- | --- | --- | --- |
+| *brand* | 20 | Reusable list of brands | Use `Faker` |
+| *category* | 10 | Includes parent-child hierarchy | Use `Faker` |
+| *seller* | 25 | Vietnam-based sellers | Use `Faker` |
+| *product* | 2000 | Each linked to seller, category, brand | Use `Faker` |
+| *promotion* | 10 | Campaign events | Use `Faker` |
+| *promotion_product* | 100 | Random mapping | Use `Faker` |
+| *order* | 10000000 | Daily distributed | Do in the in the next SQL project  |
+| *order_item* | 100000000 | Each order has 2–5 items | Do in the in the next SQL project  |

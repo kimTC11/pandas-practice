@@ -1,0 +1,11 @@
+[project]
+name = "practice-pandas"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "faker>=40.8.0",
+    "pandas>=3.0.1",
+    "psycopg2>=2.9.11",
+]
